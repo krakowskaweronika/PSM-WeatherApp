@@ -2,10 +2,14 @@ package com.example.pogoda.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+val PinkPrimaryDark = Color(0xFFFFB1C5)
+val PinkOnPrimaryDark = Color(0xFF4A1525)
+val PinkContainerDark = Color(0xFF5C2B3B)
+val PinkOnContainerDark = Color(0xFFFFD9E2)
+val PinkBackgroundDark = Color(0xFF1C1114)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+val PinkPrimaryLight = Color(0xFFC25975)
+val PinkOnPrimaryLight = Color(0xFFFFFFFF)
+val PinkContainerLight = Color(0xFFFCE4EC)
+val PinkOnContainerLight = Color(0xFF4A1525)
+val PinkBackgroundLight = Color(0xFFFFF8FA)
