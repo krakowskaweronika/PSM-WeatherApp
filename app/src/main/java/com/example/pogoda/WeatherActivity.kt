@@ -45,6 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
+import android.content.Context
 
 data class WeatherInfo(
     val cityName: String,
@@ -183,9 +184,17 @@ fun WeatherScreen(
     }
 
     LaunchedEffect(uiState) {
-        val currentState = uiState
-        if (currentState is WeatherUiState.Error) {
-            onErrorResult(context.getString(currentState.messageResId))
+        when (val currentState = uiState) {
+            is WeatherUiState.Success -> {
+                val prefs = context.getSharedPreferences("weather_prefs", Context.MODE_PRIVATE)
+                prefs.edit()
+                    .putString("LAST_CITY", currentState.data.cityName)
+                    .apply()
+            }
+            is WeatherUiState.Error -> {
+                onErrorResult(context.getString(currentState.messageResId))
+            }
+            is WeatherUiState.Loading -> Unit
         }
     }
 

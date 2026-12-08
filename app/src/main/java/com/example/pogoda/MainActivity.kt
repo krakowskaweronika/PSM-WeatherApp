@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.pogoda.ui.theme.PogodaTheme
+import android.content.Context
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,7 +52,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MainScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var city by rememberSaveable { mutableStateOf("") }
+    var city by rememberSaveable {
+        val prefs = context.getSharedPreferences("weather_prefs", Context.MODE_PRIVATE)
+        val savedCity = prefs.getString("LAST_CITY", "") ?: ""
+        mutableStateOf(savedCity)
+    }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var isNavigating by remember { mutableStateOf(false) }
 
