@@ -1,4 +1,9 @@
 <resources>
     <string name="app_name">Pogoda</string>
     <string name="title_activity_weather">WeatherActivity</string>
+    <string name="loading_weather">Pobieranie aktualnej pogody…</string>
+    <string name="error_city_not_found">Nie znaleziono takiego miasta.\nProszę sprawdzić pisownię.</string>
+    <string name="error_no_network">Brak połączenia z siecią lub przekroczono czas oczekiwania.</string>
+    <string name="error_invalid_api_key">Błąd konfiguracji (401): odrzucony klucz API.</string>
+    <string name="error_unexpected_response">Otrzymano nieprawidłową odpowiedź z serwera. Spróbuj ponownie.</string>
 </resources>

@@ -1,10 +1,13 @@
 package com.example.pogoda
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,13 +27,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.pogoda.ui.theme.PogodaTheme
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,7 +51,21 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MainScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var city by remember { mutableStateOf("") }
+    var city by rememberSaveable { mutableStateOf("") }
+    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var isNavigating by remember { mutableStateOf(false) }
+
+    val weatherLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        isNavigating = false
+        if (result.resultCode == Activity.RESULT_CANCELED) {
+            val returnedError = result.data?.getStringExtra("ERROR_MESSAGE")
+            if (!returnedError.isNullOrEmpty()) {
+                errorMessage = returnedError
+            }
+        }
+    }
 
     Column(
         modifier = modifier
@@ -66,9 +83,21 @@ fun MainScreen(modifier: Modifier = Modifier) {
 
         OutlinedTextField(
             value = city,
-            onValueChange = { city = it },
+            onValueChange = {
+                city = it
+                errorMessage = null
+            },
             label = { Text("Miasto") },
             singleLine = true,
+            isError = errorMessage != null,
+            supportingText = {
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage!!,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -80,13 +109,16 @@ fun MainScreen(modifier: Modifier = Modifier) {
         Button(
             onClick = {
                 val trimmedCity = city.trim()
-                if (trimmedCity.isNotEmpty()) {
+                if (trimmedCity.isNotEmpty() && !isNavigating) {
+                    isNavigating = true
+                    errorMessage = null
                     val intent = Intent(context, WeatherActivity::class.java).apply {
                         putExtra("CITY_NAME", trimmedCity)
                     }
-                    context.startActivity(intent)
+                    weatherLauncher.launch(intent)
                 }
             },
+            enabled = city.trim().isNotEmpty(),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
