@@ -6,4 +6,8 @@
     <string name="error_no_network">Brak połączenia z siecią lub przekroczono czas oczekiwania.</string>
     <string name="error_invalid_api_key">Błąd konfiguracji (401): odrzucony klucz API.</string>
     <string name="error_unexpected_response">Otrzymano nieprawidłową odpowiedź z serwera. Spróbuj ponownie.</string>
+    <string name="offline_banner_main">Brak połączenia z internetem</string>
+    <string name="offline_banner_weather">Brak połączenia z internetem - odświeżanie niedostępne</string>
+    <string name="updated_at_format">Zaktualizowano o %1$s</string>
+    <string name="data_age_minutes_format">dane sprzed %1$d minut</string>
 </resources>

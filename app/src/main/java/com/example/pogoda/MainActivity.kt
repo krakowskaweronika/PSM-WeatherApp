@@ -35,6 +35,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.pogoda.ui.theme.PogodaTheme
 import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pogoda.network.NetworkMonitor
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,6 +57,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MainScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val networkMonitor = remember(context) { NetworkMonitor(context) }
+    val isOnline by networkMonitor.isOnlineFlow.collectAsStateWithLifecycle(
+        initialValue = networkMonitor.isCurrentlyOnline()
+    )
+
     var city by rememberSaveable {
         val prefs = context.getSharedPreferences("weather_prefs", Context.MODE_PRIVATE)
         val savedCity = prefs.getString("LAST_CITY", "") ?: ""
@@ -79,6 +89,10 @@ fun MainScreen(modifier: Modifier = Modifier) {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        if (!isOnline) {
+            OfflineBanner(text = stringResource(R.string.offline_banner_main))
+        }
+
         Text(
             text = "Aktualna pogoda",
             style = MaterialTheme.typography.headlineSmall,
@@ -114,7 +128,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
         Button(
             onClick = {
                 val trimmedCity = city.trim()
-                if (trimmedCity.isNotEmpty() && !isNavigating) {
+                if (trimmedCity.isNotEmpty() && isOnline && !isNavigating) {
                     isNavigating = true
                     errorMessage = null
                     val intent = Intent(context, WeatherActivity::class.java).apply {
@@ -123,7 +137,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
                     weatherLauncher.launch(intent)
                 }
             },
-            enabled = city.trim().isNotEmpty(),
+            enabled = city.trim().isNotEmpty() && isOnline,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
@@ -138,5 +152,25 @@ fun MainScreen(modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.titleMedium
             )
         }
+    }
+}
+
+@Composable
+fun OfflineBanner(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(10.dp)
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onErrorContainer
+        )
     }
 }
