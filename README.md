@@ -1,5 +1,24 @@
-# Konspekt 7. Sprawozdanie
+# Konspekt 8. Sprawozdanie
 Autor: Weronika Krakowska
+
+## Zrzuty ekranu gotowej aplikacji
+<img width="360" height="800" alt="Screenshot_20261216_214507" src="https://github.com/user-attachments/assets/fa155d75-c10a-428d-8676-a6cae88c60ce" />
+<img width="360" height="800" alt="Screenshot_20261216_214441" src="https://github.com/user-attachments/assets/b40e1a36-5b5c-4302-ad3c-b20955e88b35" />
+<img width="360" height="800" alt="Screenshot_20261216_214326" src="https://github.com/user-attachments/assets/fbc603bc-7388-46e6-84f6-cbfffaae32ee" />
+<img width="360" height="800" alt="Screenshot_20261216_214407" src="https://github.com/user-attachments/assets/8cb67e94-0d38-478a-a7ff-3bf667c60aad" />
+
+## Testy jednostkowe
+<img width="1799" height="881" alt="testy" src="https://github.com/user-attachments/assets/7148434c-7c78-4730-8b90-61676e456122" />
+
+## Ile linii kodu zajmowało pobranie i rozebranie odpowiedzi w konspekcie 7, a ile zajmuje teraz?
+
+W Konspekcie 7 ręczna obsługa połączenia HttpURLConnection i parsowanie JSON-a zajmowały 72 linie kodu wykonawczego, 
+natomiast w Konspekcie 8 (Retrofit + kotlinx.serialization) pobranie i rozbiór odpowiedzi to 1 linia wywołania metody (plus 44 linie prostych deklaracji interfejsu i klas @Serializable). 
+Kod wykonawczy skrócił się zatem o 71 linii (łącznie o 27 linii), całkowicie eliminując niskopoziomową obsługę żądań.
+<hr>
+<br><br><br><br>
+
+# Konspekt 7.
 
 ## Zrzuty ekranu gotowej aplikacji
 
