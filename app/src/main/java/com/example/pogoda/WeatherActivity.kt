@@ -53,11 +53,18 @@ class WeatherActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val cityName = intent.getStringExtra("CITY_NAME") ?: ""
+        val hasCoordinates = intent.hasExtra("LATITUDE") && intent.hasExtra("LONGITUDE")
+        val latitude = if (hasCoordinates) intent.getDoubleExtra("LATITUDE", 0.0) else null
+        val longitude = if (hasCoordinates) intent.getDoubleExtra("LONGITUDE", 0.0) else null
+        val cityName = intent.getStringExtra("CITY_NAME")
+            ?: if (hasCoordinates) getString(R.string.current_location_label) else ""
+
         weatherViewModel = ViewModelProvider(
             this,
-            WeatherViewModel.provideFactory(application, cityName)
+            WeatherViewModel.provideFactory(application, cityName, latitude, longitude)
         )[WeatherViewModel::class.java]
+
+
 
         setContent {
             PogodaTheme {

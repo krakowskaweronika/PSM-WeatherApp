@@ -18,5 +18,10 @@
     <string name="location_granted_precise">Uprawnienie przyznane (dokładna lokalizacja)</string>
     <string name="location_granted_approx">Uprawnienie przyznane (przybliżona lokalizacja)</string>
     <string name="location_denied_toast">Brak zgody na lokalizację — możesz wpisać miasto ręcznie</string>
+    <string name="current_location_label">Twoja lokalizacja</string>
+    <string name="location_fetching">Pobieranie bieżącej lokalizacji…</string>
+    <string name="location_services_disabled">Usługi lokalizacji są wyłączone. Włącz lokalizację w ustawieniach urządzenia.</string>
+    <string name="location_unavailable">Nie udało się ustalić bieżącego położenia. Spróbuj ponownie za chwilę.</string>
+    <string name="location_offline">Brak połączenia z internetem — nie można pobrać pogody dla lokalizacji.</string>
 
 </resources>

@@ -51,6 +51,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.pogoda.location.LocationHelper
+import com.example.pogoda.location.LocationResult
+import kotlinx.coroutines.launch
+
 
 
 class MainActivity : ComponentActivity() {
@@ -84,8 +93,13 @@ fun MainScreen(modifier: Modifier = Modifier) {
         mutableStateOf(savedCity)
     }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var locationErrorMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var isNavigating by remember { mutableStateOf(false) }
+    var isFetchingLocation by remember { mutableStateOf(false) }
     var showLocationRationale by rememberSaveable { mutableStateOf(false) }
+
+    val coroutineScope = rememberCoroutineScope()
+    val locationHelper = remember(context) { LocationHelper(context) }
 
     val locationPermissions = arrayOf(
         Manifest.permission.ACCESS_FINE_LOCATION,
@@ -95,22 +109,9 @@ fun MainScreen(modifier: Modifier = Modifier) {
     val locationPreciseMsg = stringResource(R.string.location_granted_precise)
     val locationApproxMsg = stringResource(R.string.location_granted_approx)
     val locationDeniedMsg = stringResource(R.string.location_denied_toast)
-
-    val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        val fineGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
-        val coarseGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-
-        if (fineGranted || coarseGranted) {
-            prefs.edit().putBoolean("LOCATION_PERMISSION_ASKED", false).apply()
-            val msg = if (fineGranted) locationPreciseMsg else locationApproxMsg
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-        } else {
-            prefs.edit().putBoolean("LOCATION_PERMISSION_ASKED", true).apply()
-            Toast.makeText(context, locationDeniedMsg, Toast.LENGTH_SHORT).show()
-        }
-    }
+    val locationDisabledMsg = stringResource(R.string.location_services_disabled)
+    val locationUnavailableMsg = stringResource(R.string.location_unavailable)
+    val locationOfflineMsg = stringResource(R.string.location_offline)
 
     val weatherLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -124,6 +125,61 @@ fun MainScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    fun fetchLocationAndOpenWeather() {
+        if (!isOnline) {
+            locationErrorMessage = locationOfflineMsg
+            return
+        }
+        if (isFetchingLocation || isNavigating) return
+
+        isFetchingLocation = true
+        errorMessage = null
+        locationErrorMessage = null
+
+        coroutineScope.launch {
+            val result = locationHelper.getCurrentLocation()
+            isFetchingLocation = false
+
+            when (result) {
+                is LocationResult.Success -> {
+                    isNavigating = true
+                    val intent = Intent(context, WeatherActivity::class.java).apply {
+                        putExtra("LATITUDE", result.latitude)
+                        putExtra("LONGITUDE", result.longitude)
+                    }
+                    weatherLauncher.launch(intent)
+                }
+                LocationResult.ServicesDisabled -> {
+                    locationErrorMessage = locationDisabledMsg
+                }
+                LocationResult.Unavailable -> {
+                    locationErrorMessage = locationUnavailableMsg
+                }
+                LocationResult.PermissionMissing -> {
+                    locationErrorMessage = locationDeniedMsg
+                }
+            }
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val fineGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        val coarseGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+
+        if (fineGranted || coarseGranted) {
+            prefs.edit().putBoolean("LOCATION_PERMISSION_ASKED", false).apply()
+            val msg = if (fineGranted) locationPreciseMsg else locationApproxMsg
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            fetchLocationAndOpenWeather()
+        } else {
+            prefs.edit().putBoolean("LOCATION_PERMISSION_ASKED", true).apply()
+            Toast.makeText(context, locationDeniedMsg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+
 
     Column(
         modifier = modifier
@@ -134,7 +190,10 @@ fun MainScreen(modifier: Modifier = Modifier) {
     ) {
         if (!isOnline) {
             OfflineBanner(text = stringResource(R.string.offline_banner_main))
+        } else if (locationErrorMessage != null) {
+            OfflineBanner(text = locationErrorMessage!!)
         }
+
 
         Text(
             text = "Aktualna pogoda",
@@ -172,6 +231,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
             onClick = {
                 val trimmedCity = city.trim()
                 if (trimmedCity.isNotEmpty() && isOnline && !isNavigating) {
+                    locationErrorMessage = null
                     isNavigating = true
                     errorMessage = null
                     val intent = Intent(context, WeatherActivity::class.java).apply {
@@ -208,8 +268,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
 
                 if (hasFine || hasCoarse) {
                     prefs.edit().putBoolean("LOCATION_PERMISSION_ASKED", false).apply()
-                    val msg = if (hasFine) locationPreciseMsg else locationApproxMsg
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    fetchLocationAndOpenWeather()
                     return@OutlinedButton
                 }
 
@@ -238,6 +297,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
                     }
                 }
             },
+            enabled = isOnline && !isFetchingLocation,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
@@ -247,11 +307,25 @@ fun MainScreen(modifier: Modifier = Modifier) {
                 contentColor = MaterialTheme.colorScheme.primary
             )
         ) {
-            Text(
-                text = stringResource(R.string.weather_in_my_location),
-                style = MaterialTheme.typography.titleMedium
-            )
+            if (isFetchingLocation) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = stringResource(R.string.location_fetching),
+                    style = MaterialTheme.typography.titleMedium
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.weather_in_my_location),
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
         }
+
 
     }
     if (showLocationRationale) {

@@ -15,6 +15,15 @@ interface WeatherApiService {
         @Query("units") units: String = "metric",
         @Query("lang") lang: String = "pl"
     ): WeatherResponse
+
+    @GET("weather")
+    suspend fun getCurrentWeatherByCoordinates(
+        @Query("lat") latitude: Double,
+        @Query("lon") longitude: Double,
+        @Query("appid") apiKey: String = BuildConfig.OPENWEATHER_API_KEY,
+        @Query("units") units: String = "metric",
+        @Query("lang") lang: String = "pl"
+    ): WeatherResponse
 }
 
 object WeatherApiClient {
@@ -29,3 +38,4 @@ object WeatherApiClient {
             .create(WeatherApiService::class.java)
     }
 }
+

@@ -41,8 +41,11 @@ data class WeatherScreenState(
 
 class WeatherViewModel(
     application: Application,
-    private val city: String
+    private val city: String,
+    private val latitude: Double? = null,
+    private val longitude: Double? = null
 ) : AndroidViewModel(application) {
+
 
     private val networkMonitor = NetworkMonitor(application)
 
@@ -61,7 +64,7 @@ class WeatherViewModel(
         observeNetworkChanges()
         startAutoRefreshTimer()
 
-        if (city.isNotBlank()) {
+        if (city.isNotBlank() || (latitude != null && longitude != null)) {
             loadWeather(isManualRefresh = false)
         }
     }
@@ -109,7 +112,9 @@ class WeatherViewModel(
                     remainingAutoRefreshMillis -= 1_000L
                     if (remainingAutoRefreshMillis <= 0L) {
                         remainingAutoRefreshMillis = AUTO_REFRESH_INTERVAL_MS
-                        Log.d("WeatherAutoRefresh", "Automatyczne odświeżenie po 5 minutach dla: $city")
+                        val target = if (latitude != null && longitude != null) "($latitude, $longitude)" else city
+                        Log.d("WeatherAutoRefresh", "Automatyczne odświeżenie po 5 minutach dla: $target")
+
                         loadWeather(isManualRefresh = false)
                     }
                 }
@@ -129,15 +134,29 @@ class WeatherViewModel(
 
             try {
                 val timestamp = SimpleDateFormat("HH:mm:ss", Locale.forLanguageTag("pl-PL")).format(Date())
-                Log.d("WeatherHTTP", "[$timestamp] Wysyłanie zapytania Retrofit dla miasta: $city")
+                val lat = latitude
+                val lon = longitude
+                val isByCoordinates = lat != null && lon != null
 
-                val response = WeatherApiClient.api.getCurrentWeather(cityQuery = "$city,pl")
+                val response = if (lat != null && lon != null) {
+                    Log.d("WeatherHTTP", "[$timestamp] Wysyłanie zapytania Retrofit dla współrzędnych: lat=$lat, lon=$lon")
+                    WeatherApiClient.api.getCurrentWeatherByCoordinates(
+                        latitude = lat,
+                        longitude = lon
+                    )
+                } else {
+                    Log.d("WeatherHTTP", "[$timestamp] Wysyłanie zapytania Retrofit dla miasta: $city")
+                    WeatherApiClient.api.getCurrentWeather(cityQuery = "$city,pl")
+                }
                 val info = response.toWeatherInfo()
 
                 val nowMillis = System.currentTimeMillis()
                 val formattedTime = SimpleDateFormat("HH:mm", Locale.forLanguageTag("pl-PL")).format(Date(nowMillis))
 
-                saveLastValidCity(info.cityName)
+                if (!isByCoordinates) {
+                    saveLastValidCity(info.cityName)
+                }
+
                 remainingAutoRefreshMillis = AUTO_REFRESH_INTERVAL_MS
 
                 _uiState.update { current ->
@@ -217,12 +236,15 @@ class WeatherViewModel(
 
         fun provideFactory(
             application: Application,
-            city: String
+            city: String,
+            latitude: Double? = null,
+            longitude: Double? = null
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return WeatherViewModel(application, city) as T
+                return WeatherViewModel(application, city, latitude, longitude) as T
             }
         }
+
     }
 }
