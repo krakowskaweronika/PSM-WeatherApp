@@ -1,6 +1,18 @@
-# Konspekt 8. Sprawozdanie
+# Konspekt 9. Sprawozdanie
 Autor: Weronika Krakowska
 
+## Zrzuty ekranu gotowej aplikacji
+<img width="360" height="800" alt="Screenshot_20261223_215045" src="https://github.com/user-attachments/assets/9558e466-56e4-4822-a178-b6a0b6a6d357" />
+<img width="360" height="800" alt="Screenshot_20261223_215005" src="https://github.com/user-attachments/assets/3b9bb05d-76da-4e01-804f-f5f69332cfca" />
+
+## Powiadomienie
+<img width="360" height="800" alt="Screenshot_20261223_210332" src="https://github.com/user-attachments/assets/33a6bb33-8930-4791-8614-63453fe95acf" />
+
+
+
+
+
+# Konspekt 8
 ## Zrzuty ekranu gotowej aplikacji
 <img width="360" height="800" alt="Screenshot_20261216_214507" src="https://github.com/user-attachments/assets/fa155d75-c10a-428d-8676-a6cae88c60ce" />
 <img width="360" height="800" alt="Screenshot_20261216_214441" src="https://github.com/user-attachments/assets/b40e1a36-5b5c-4302-ad3c-b20955e88b35" />
