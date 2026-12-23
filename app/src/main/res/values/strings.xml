@@ -23,5 +23,19 @@
     <string name="location_services_disabled">Usługi lokalizacji są wyłączone. Włącz lokalizację w ustawieniach urządzenia.</string>
     <string name="location_unavailable">Nie udało się ustalić bieżącego położenia. Spróbuj ponownie za chwilę.</string>
     <string name="location_offline">Brak połączenia z internetem — nie można pobrać pogody dla lokalizacji.</string>
+    <string name="notification_channel_name">Zmiany pogody</string>
+    <string name="notification_channel_description">Powiadomienia o istotnych zmianach pogody dla wybranego miasta</string>
+    <string name="notifications_toggle_label">Powiadomienia o pogodzie</string>
+    <string name="notifications_test_button">Wyślij próbne powiadomienie</string>
+    <string name="notification_test_title">Zmiana pogody (test)</string>
+    <string name="notification_test_text">Przykładowe powiadomienie z kanału „Zmiany pogody”. Dotknij, aby otworzyć aplikację.</string>
+    <string name="notification_open_action">Otwórz aplikację</string>
+    <string name="notifications_rationale_title">Zgoda na powiadomienia</string>
+    <string name="notifications_rationale_message">Powiadomienia pozwalają poinformować Cię o istotnej zmianie pogody, gdy aplikacja jest zamknięta. Jeśli odmówisz, wszystkie pozostałe funkcje będą działać bez zmian.</string>
+    <string name="notifications_rationale_confirm">Zapytaj ponownie</string>
+    <string name="notifications_rationale_cancel">Nie teraz</string>
+    <string name="notifications_enabled_toast">Powiadomienia o pogodzie zostały włączone</string>
+    <string name="notifications_denied_toast">Brak zgody na powiadomienia — pozostałe funkcje działają normalnie</string>
+    <string name="notifications_disabled_system_toast">Powiadomienia lub kanał „Zmiany pogody” są wyłączone w ustawieniach systemowych</string>
 
 </resources>

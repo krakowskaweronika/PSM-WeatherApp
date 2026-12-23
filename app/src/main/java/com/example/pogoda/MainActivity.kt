@@ -59,6 +59,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.example.pogoda.location.LocationHelper
 import com.example.pogoda.location.LocationResult
 import kotlinx.coroutines.launch
+import android.os.Build
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Alignment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.pogoda.notifications.WeatherNotificationHelper
 
 
 
@@ -97,6 +109,64 @@ fun MainScreen(modifier: Modifier = Modifier) {
     var isNavigating by remember { mutableStateOf(false) }
     var isFetchingLocation by remember { mutableStateOf(false) }
     var showLocationRationale by rememberSaveable { mutableStateOf(false) }
+    var showNotificationRationale by rememberSaveable { mutableStateOf(false) }
+    var notificationsEnabled by remember {
+        mutableStateOf(
+            prefs.getBoolean(WeatherNotificationHelper.PREFS_KEY_ENABLED, false)
+        )
+    }
+    var notificationsAllowed by remember {
+        mutableStateOf(WeatherNotificationHelper.canPostNotifications(context))
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val allowed = WeatherNotificationHelper.canPostNotifications(context)
+                notificationsAllowed = allowed
+                if (allowed) {
+                    prefs.edit()
+                        .putBoolean(WeatherNotificationHelper.PREFS_KEY_ASKED, false)
+                        .apply()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    val notifEnabledMsg = stringResource(R.string.notifications_enabled_toast)
+    val notifDeniedMsg = stringResource(R.string.notifications_denied_toast)
+    val notifDisabledSystemMsg = stringResource(R.string.notifications_disabled_system_toast)
+    val testNotificationTitle = stringResource(R.string.notification_test_title)
+    val testNotificationText = stringResource(R.string.notification_test_text)
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val allowed = WeatherNotificationHelper.canPostNotifications(context)
+            notificationsAllowed = allowed
+            notificationsEnabled = allowed
+            prefs.edit()
+                .putBoolean(WeatherNotificationHelper.PREFS_KEY_ENABLED, allowed)
+                .putBoolean(WeatherNotificationHelper.PREFS_KEY_ASKED, false)
+                .apply()
+            val msg = if (allowed) notifEnabledMsg else notifDisabledSystemMsg
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        } else {
+            notificationsAllowed = false
+            notificationsEnabled = false
+            prefs.edit()
+                .putBoolean(WeatherNotificationHelper.PREFS_KEY_ENABLED, false)
+                .putBoolean(WeatherNotificationHelper.PREFS_KEY_ASKED, true)
+                .apply()
+            Toast.makeText(context, notifDeniedMsg, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     val coroutineScope = rememberCoroutineScope()
     val locationHelper = remember(context) { LocationHelper(context) }
@@ -179,12 +249,11 @@ fun MainScreen(modifier: Modifier = Modifier) {
         }
     }
 
-
-
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -193,7 +262,6 @@ fun MainScreen(modifier: Modifier = Modifier) {
         } else if (locationErrorMessage != null) {
             OfflineBanner(text = locationErrorMessage!!)
         }
-
 
         Text(
             text = "Aktualna pogoda",
@@ -255,6 +323,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.titleMedium
             )
         }
+
         OutlinedButton(
             onClick = {
                 val hasFine = ContextCompat.checkSelfPermission(
@@ -326,8 +395,123 @@ fun MainScreen(modifier: Modifier = Modifier) {
             }
         }
 
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 4.dp),
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.notifications_toggle_label),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp)
+            )
+            Switch(
+                checked = notificationsEnabled && notificationsAllowed,
+                onCheckedChange = { wantEnabled ->
+                    if (!wantEnabled) {
+                        notificationsEnabled = false
+                        prefs.edit()
+                            .putBoolean(WeatherNotificationHelper.PREFS_KEY_ENABLED, false)
+                            .apply()
+                        return@Switch
+                    }
+
+                    val hasPostPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                    } else {
+                        true
+                    }
+
+                    if (hasPostPermission) {
+                        val allowed = WeatherNotificationHelper.canPostNotifications(context)
+                        notificationsAllowed = allowed
+                        if (allowed) {
+                            notificationsEnabled = true
+                            prefs.edit()
+                                .putBoolean(WeatherNotificationHelper.PREFS_KEY_ENABLED, true)
+                                .putBoolean(WeatherNotificationHelper.PREFS_KEY_ASKED, false)
+                                .apply()
+                            Toast.makeText(context, notifEnabledMsg, Toast.LENGTH_SHORT).show()
+                        } else {
+                            notificationsEnabled = false
+                            prefs.edit()
+                                .putBoolean(WeatherNotificationHelper.PREFS_KEY_ENABLED, false)
+                                .apply()
+                            Toast.makeText(context, notifDisabledSystemMsg, Toast.LENGTH_LONG).show()
+                            openNotificationSettings(context)
+                        }
+                        return@Switch
+                    }
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val activity = context.findActivity()
+                        val shouldShowRationale = activity != null &&
+                                ActivityCompat.shouldShowRequestPermissionRationale(
+                                    activity,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                )
+                        val askedBefore = prefs.getBoolean(
+                            WeatherNotificationHelper.PREFS_KEY_ASKED,
+                            false
+                        )
+
+                        when {
+                            shouldShowRationale -> {
+                                showNotificationRationale = true
+                            }
+                            askedBefore -> {
+                                openNotificationSettings(context)
+                            }
+                            else -> {
+                                notificationPermissionLauncher.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                )
+                            }
+                        }
+                    }
+                }
+            )
+        }
+
+        OutlinedButton(
+            onClick = {
+                val sent = WeatherNotificationHelper.showWeatherNotification(
+                    context = context,
+                    title = testNotificationTitle,
+                    text = testNotificationText
+                )
+                if (!sent) {
+                    notificationsAllowed = false
+                    Toast.makeText(context, notifDisabledSystemMsg, Toast.LENGTH_LONG).show()
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.primary
+            )
+        ) {
+            Text(
+                text = stringResource(R.string.notifications_test_button),
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
     }
+
     if (showLocationRationale) {
         AlertDialog(
             onDismissRequest = { showLocationRationale = false },
@@ -355,7 +539,38 @@ fun MainScreen(modifier: Modifier = Modifier) {
         )
     }
 
+    if (showNotificationRationale) {
+        AlertDialog(
+            onDismissRequest = { showNotificationRationale = false },
+            title = {
+                Text(text = stringResource(R.string.notifications_rationale_title))
+            },
+            text = {
+                Text(text = stringResource(R.string.notifications_rationale_message))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showNotificationRationale = false
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationPermissionLauncher.launch(
+                                Manifest.permission.POST_NOTIFICATIONS
+                            )
+                        }
+                    }
+                ) {
+                    Text(text = stringResource(R.string.notifications_rationale_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNotificationRationale = false }) {
+                    Text(text = stringResource(R.string.notifications_rationale_cancel))
+                }
+            }
+        )
+    }
 }
+
 
 @Composable
 fun OfflineBanner(text: String) {
@@ -392,5 +607,18 @@ private fun Context.findActivity(): Activity? {
         current = current.baseContext
     }
     return null
+}
+private fun openNotificationSettings(context: Context) {
+    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        }
+    } else {
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null)
+        )
+    }
+    context.startActivity(intent)
 }
 
