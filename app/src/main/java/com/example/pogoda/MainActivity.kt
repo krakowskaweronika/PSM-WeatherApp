@@ -39,6 +39,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pogoda.network.NetworkMonitor
+import android.Manifest
+import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,13 +75,42 @@ fun MainScreen(modifier: Modifier = Modifier) {
         initialValue = networkMonitor.isCurrentlyOnline()
     )
 
+    val prefs = remember(context) {
+        context.getSharedPreferences("weather_prefs", Context.MODE_PRIVATE)
+    }
+
     var city by rememberSaveable {
-        val prefs = context.getSharedPreferences("weather_prefs", Context.MODE_PRIVATE)
         val savedCity = prefs.getString("LAST_CITY", "") ?: ""
         mutableStateOf(savedCity)
     }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var isNavigating by remember { mutableStateOf(false) }
+    var showLocationRationale by rememberSaveable { mutableStateOf(false) }
+
+    val locationPermissions = arrayOf(
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION
+    )
+
+    val locationPreciseMsg = stringResource(R.string.location_granted_precise)
+    val locationApproxMsg = stringResource(R.string.location_granted_approx)
+    val locationDeniedMsg = stringResource(R.string.location_denied_toast)
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val fineGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        val coarseGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+
+        if (fineGranted || coarseGranted) {
+            prefs.edit().putBoolean("LOCATION_PERMISSION_ASKED", false).apply()
+            val msg = if (fineGranted) locationPreciseMsg else locationApproxMsg
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        } else {
+            prefs.edit().putBoolean("LOCATION_PERMISSION_ASKED", true).apply()
+            Toast.makeText(context, locationDeniedMsg, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     val weatherLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -81,6 +123,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
             }
         }
     }
+
 
     Column(
         modifier = modifier
@@ -152,7 +195,92 @@ fun MainScreen(modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.titleMedium
             )
         }
+        OutlinedButton(
+            onClick = {
+                val hasFine = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+                val hasCoarse = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+
+                if (hasFine || hasCoarse) {
+                    prefs.edit().putBoolean("LOCATION_PERMISSION_ASKED", false).apply()
+                    val msg = if (hasFine) locationPreciseMsg else locationApproxMsg
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    return@OutlinedButton
+                }
+
+                val activity = context.findActivity()
+                val shouldShowRationale = activity != null && (
+                        ActivityCompat.shouldShowRequestPermissionRationale(
+                            activity,
+                            Manifest.permission.ACCESS_FINE_LOCATION
+                        ) ||
+                                ActivityCompat.shouldShowRequestPermissionRationale(
+                                    activity,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                        )
+                val askedBefore = prefs.getBoolean("LOCATION_PERMISSION_ASKED", false)
+
+                when {
+                    shouldShowRationale -> {
+                        showLocationRationale = true
+                    }
+                    askedBefore -> {
+                        openAppSettings(context)
+                    }
+                    else -> {
+                        locationPermissionLauncher.launch(locationPermissions)
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.primary
+            )
+        ) {
+            Text(
+                text = stringResource(R.string.weather_in_my_location),
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+
     }
+    if (showLocationRationale) {
+        AlertDialog(
+            onDismissRequest = { showLocationRationale = false },
+            title = {
+                Text(text = stringResource(R.string.location_rationale_title))
+            },
+            text = {
+                Text(text = stringResource(R.string.location_rationale_message))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLocationRationale = false
+                        locationPermissionLauncher.launch(locationPermissions)
+                    }
+                ) {
+                    Text(text = stringResource(R.string.location_rationale_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLocationRationale = false }) {
+                    Text(text = stringResource(R.string.location_rationale_cancel))
+                }
+            }
+        )
+    }
+
 }
 
 @Composable
@@ -174,3 +302,21 @@ fun OfflineBanner(text: String) {
         )
     }
 }
+
+private fun openAppSettings(context: Context) {
+    val intent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", context.packageName, null)
+    )
+    context.startActivity(intent)
+}
+
+private fun Context.findActivity(): Activity? {
+    var current = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
+}
+

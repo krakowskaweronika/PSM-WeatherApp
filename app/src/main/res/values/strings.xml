@@ -10,4 +10,13 @@
     <string name="offline_banner_weather">Brak połączenia z internetem - odświeżanie niedostępne</string>
     <string name="updated_at_format">Zaktualizowano o %1$s</string>
     <string name="data_age_minutes_format">dane sprzed %1$d minut</string>
+    <string name="weather_in_my_location">Pogoda w moim miejscu</string>
+    <string name="location_rationale_title">Dostęp do lokalizacji</string>
+    <string name="location_rationale_message">Lokalizacja jest potrzebna, aby automatycznie sprawdzić pogodę w miejscu, w którym się znajdujesz. Wystarczy lokalizacja przybliżona. Jeśli odmówisz, nadal możesz wpisywać miasto ręcznie.</string>
+    <string name="location_rationale_confirm">Zapytaj ponownie</string>
+    <string name="location_rationale_cancel">Nie teraz</string>
+    <string name="location_granted_precise">Uprawnienie przyznane (dokładna lokalizacja)</string>
+    <string name="location_granted_approx">Uprawnienie przyznane (przybliżona lokalizacja)</string>
+    <string name="location_denied_toast">Brak zgody na lokalizację — możesz wpisać miasto ręcznie</string>
+
 </resources>
