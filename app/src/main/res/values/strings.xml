@@ -37,5 +37,11 @@
     <string name="notifications_enabled_toast">Powiadomienia o pogodzie zostały włączone</string>
     <string name="notifications_denied_toast">Brak zgody na powiadomienia — pozostałe funkcje działają normalnie</string>
     <string name="notifications_disabled_system_toast">Powiadomienia lub kanał „Zmiany pogody” są wyłączone w ustawieniach systemowych</string>
+    <string name="notification_weather_changed_title">Pogoda w %1$s się zmieniła</string>
+    <string name="notification_weather_changed_city_text">%1$s (%2$d°C) → %3$s (%4$d°C)</string>
+    <string name="notification_weather_changed_temp_text">Z %1$d°C na %2$d°C (%3$s)</string>
+    <string name="notification_weather_changed_desc_text">Zmiana warunków: %1$s → %2$s (%3$d°C)</string>
+    <string name="background_test_button">Sprawdź pogodę w tle teraz</string>
+    <string name="background_test_queued_toast">Uruchomiono zadanie w tle — sprawdź Logcat (WeatherWorker)</string>
 
 </resources>

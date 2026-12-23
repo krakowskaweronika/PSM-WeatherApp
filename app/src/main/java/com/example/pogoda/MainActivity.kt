@@ -1,78 +1,77 @@
 package com.example.pogoda
 
+import android.Manifest
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.pogoda.ui.theme.PogodaTheme
-import android.content.Context
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.pogoda.network.NetworkMonitor
-import android.Manifest
-import android.content.ContextWrapper
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
-import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.runtime.rememberCoroutineScope
-import com.example.pogoda.location.LocationHelper
-import com.example.pogoda.location.LocationResult
-import kotlinx.coroutines.launch
-import android.os.Build
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Switch
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.Alignment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pogoda.location.LocationHelper
+import com.example.pogoda.location.LocationResult
+import com.example.pogoda.network.NetworkMonitor
 import com.example.pogoda.notifications.WeatherNotificationHelper
-
-
+import com.example.pogoda.ui.theme.PogodaTheme
+import com.example.pogoda.work.WeatherWorkScheduler
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -129,6 +128,11 @@ fun MainScreen(modifier: Modifier = Modifier) {
                     prefs.edit()
                         .putBoolean(WeatherNotificationHelper.PREFS_KEY_ASKED, false)
                         .apply()
+                    if (prefs.getBoolean(WeatherNotificationHelper.PREFS_KEY_ENABLED, false)) {
+                        WeatherWorkScheduler.schedulePeriodicWeatherCheck(context)
+                    }
+                } else {
+                    WeatherWorkScheduler.cancelPeriodicWeatherCheck(context)
                 }
             }
         }
@@ -143,6 +147,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
     val notifDisabledSystemMsg = stringResource(R.string.notifications_disabled_system_toast)
     val testNotificationTitle = stringResource(R.string.notification_test_title)
     val testNotificationText = stringResource(R.string.notification_test_text)
+    val bgTestQueuedMsg = stringResource(R.string.background_test_queued_toast)
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -155,6 +160,11 @@ fun MainScreen(modifier: Modifier = Modifier) {
                 .putBoolean(WeatherNotificationHelper.PREFS_KEY_ENABLED, allowed)
                 .putBoolean(WeatherNotificationHelper.PREFS_KEY_ASKED, false)
                 .apply()
+            if (allowed) {
+                WeatherWorkScheduler.schedulePeriodicWeatherCheck(context)
+            } else {
+                WeatherWorkScheduler.cancelPeriodicWeatherCheck(context)
+            }
             val msg = if (allowed) notifEnabledMsg else notifDisabledSystemMsg
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
         } else {
@@ -164,6 +174,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
                 .putBoolean(WeatherNotificationHelper.PREFS_KEY_ENABLED, false)
                 .putBoolean(WeatherNotificationHelper.PREFS_KEY_ASKED, true)
                 .apply()
+            WeatherWorkScheduler.cancelPeriodicWeatherCheck(context)
             Toast.makeText(context, notifDeniedMsg, Toast.LENGTH_SHORT).show()
         }
     }
@@ -421,6 +432,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
                         prefs.edit()
                             .putBoolean(WeatherNotificationHelper.PREFS_KEY_ENABLED, false)
                             .apply()
+                        WeatherWorkScheduler.cancelPeriodicWeatherCheck(context)
                         return@Switch
                     }
 
@@ -442,12 +454,14 @@ fun MainScreen(modifier: Modifier = Modifier) {
                                 .putBoolean(WeatherNotificationHelper.PREFS_KEY_ENABLED, true)
                                 .putBoolean(WeatherNotificationHelper.PREFS_KEY_ASKED, false)
                                 .apply()
+                            WeatherWorkScheduler.schedulePeriodicWeatherCheck(context)
                             Toast.makeText(context, notifEnabledMsg, Toast.LENGTH_SHORT).show()
                         } else {
                             notificationsEnabled = false
                             prefs.edit()
                                 .putBoolean(WeatherNotificationHelper.PREFS_KEY_ENABLED, false)
                                 .apply()
+                            WeatherWorkScheduler.cancelPeriodicWeatherCheck(context)
                             Toast.makeText(context, notifDisabledSystemMsg, Toast.LENGTH_LONG).show()
                             openNotificationSettings(context)
                         }
@@ -484,31 +498,34 @@ fun MainScreen(modifier: Modifier = Modifier) {
             )
         }
 
-        OutlinedButton(
-            onClick = {
-                val sent = WeatherNotificationHelper.showWeatherNotification(
-                    context = context,
-                    title = testNotificationTitle,
-                    text = testNotificationText
-                )
-                if (!sent) {
-                    notificationsAllowed = false
-                    Toast.makeText(context, notifDisabledSystemMsg, Toast.LENGTH_LONG).show()
-                }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.primary
-            )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = stringResource(R.string.notifications_test_button),
-                style = MaterialTheme.typography.titleMedium
-            )
+            TextButton(
+                onClick = {
+                    val sent = WeatherNotificationHelper.showWeatherNotification(
+                        context = context,
+                        title = testNotificationTitle,
+                        text = testNotificationText
+                    )
+                    if (!sent) {
+                        notificationsAllowed = false
+                        Toast.makeText(context, notifDisabledSystemMsg, Toast.LENGTH_LONG).show()
+                    }
+                }
+            ) {
+                Text(text = stringResource(R.string.notifications_test_button))
+            }
+
+            TextButton(
+                onClick = {
+                    WeatherWorkScheduler.runOneTimeWeatherCheck(context)
+                    Toast.makeText(context, bgTestQueuedMsg, Toast.LENGTH_SHORT).show()
+                }
+            ) {
+                Text(text = stringResource(R.string.background_test_button))
+            }
         }
     }
 
@@ -571,7 +588,6 @@ fun MainScreen(modifier: Modifier = Modifier) {
     }
 }
 
-
 @Composable
 fun OfflineBanner(text: String) {
     Box(
@@ -608,6 +624,7 @@ private fun Context.findActivity(): Activity? {
     }
     return null
 }
+
 private fun openNotificationSettings(context: Context) {
     val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
@@ -621,4 +638,3 @@ private fun openNotificationSettings(context: Context) {
     }
     context.startActivity(intent)
 }
-
